@@ -24,6 +24,9 @@ from geometry import layout
 import mujoco as mj
 import numpy as np
 
+PHYSICS = flags.DEFINE_bool(
+    'physics', False, 'Use contact dynamics in kit or warehouse'
+)
 SCENES = ('bath', 'kit', 'rack', 'warehouse', 'laundry')
 ROOT = Path(__file__).resolve().parent
 SCENE = flags.DEFINE_enum(
@@ -57,7 +60,7 @@ COLORS = {
 }
 
 
-def load(name, root):
+def load(name, root, physics=False):
   with np.load(ROOT / f'{name}.npz', allow_pickle=False) as archive:
     track = {k: archive[k] for k in archive.files}
   spec = mj.MjSpec.from_file(str(Path(root).resolve() / 'dyna_taku/scene.xml'))
@@ -104,7 +107,21 @@ def load(name, root):
     }[k]
     quat = np.zeros(4)
     mj.mju_euler2Quat(quat, np.asarray(ang, dtype=float), 'XYZ')
+    roller = physics and name == 'warehouse' and k == 'cyl' and s[0] == 0.034
+    if roller:
+      body = world.add_body(name=f'roller_{p[1]}', pos=p)
+      body.add_joint(type=mj.mjtJoint.mjJNT_HINGE, axis=[1, 0, 0])
+      home = spec.key('home')
+      home.qpos = [*home.qpos, 0]
+      p = [0, 0, 0]
     geom = body.add_geom(type=kind, pos=p, size=s, rgba=rgba, quat=quat)
+    # Bearings overlap the fixed frame. Only cartons touch the roller surfaces.
+    if roller:
+      geom.contype = 2
+      geom.conaffinity = 4
+    if physics and g in ('parcel', 'next'):
+      geom.contype = 5
+      geom.conaffinity = 3
     if g.startswith('cable_'):
       geom.contype = 2
       geom.conaffinity = 1
@@ -190,6 +207,18 @@ def camera(cam, shot):
 
 def main(argv):
   del argv
+  if PHYSICS.value:
+    if SCENE.value not in ('kit', 'warehouse'):
+      raise app.UsageError('--physics supports kit and warehouse')
+    import contact
+
+    model, data, track = load(SCENE.value, MODEL.value, physics=True)
+    contact.configure(model, data, track)
+    if CHECK.value:
+      contact.check(model, data, track)
+    else:
+      contact.play(model, data, track, camera)
+    return
   if SCENE.value == 'laundry':
     import laundry
 

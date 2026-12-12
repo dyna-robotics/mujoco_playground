@@ -21,7 +21,11 @@ cd mujoco_playground
 bash examples/taku_mobile/run.sh --scene=warehouse
 ```
 
-Change `warehouse` to `kit`, `rack`, `bath` or `laundry`. The first laundry run also downloads a 48 MiB archive. Add `--check` for a headless
+For a contact-driven transfer, add `--physics` to the warehouse or kit command.
+MuJoCo integrates the free payloads while Taku follows a prescribed trajectory.
+[Run the open-gripper control and landing checks](examples/taku_mobile/README.md#run-contact-dynamics).
+
+For the original scripted replays, change `warehouse` to `kit`, `rack`, `bath` or `laundry`. The first laundry run also downloads a 48 MiB archive. Add `--check` for a headless
 run. The native viewer has simpler materials. The base and grasps are
 scripted, with separate physics models for the slide and object settling.
 See [what drives the motion](examples/taku_mobile/README.md#what-drives-the-motion)

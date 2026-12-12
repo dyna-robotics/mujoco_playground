@@ -8,6 +8,36 @@ The five environments, trajectories and film are specific to this fork.
 The examples illustrate coordinated motion. They do not measure policy
 performance, cleaning effectiveness or real deployment success.
 
+## Run contact dynamics
+
+From the repository root, use Git and uv to run either transfer with free
+payloads in MuJoCo. Drop `--check` for the interactive viewer.
+
+```bash
+bash examples/taku_mobile/run.sh --scene=warehouse --physics --check
+bash examples/taku_mobile/run.sh --scene=kit --physics --check
+```
+
+In this mode, the robot follows prescribed joint positions and velocities.
+MuJoCo integrates two 650 g cartons on driven rollers or two 180 g parts
+between fixtures at 960 Hz. Only the initial object poses and initial belt
+speed are prescribed. Gravity, collision and friction determine whether
+the grippers lift, carry and release each payload. No weld or target force
+holds the payload. The viewer repeats the motion and resets on each loop.
+
+The motion source uses high joint armature and a small extra jaw closure
+for pad compression. Mass, friction and compliance are illustrative.
+The reported impulse sums normal loads across finger contacts. It is
+not a calibrated grip-force measurement. Base traction, actuator limits
+and robot response to contact are outside this example.
+
+The check requires at least 70 mm of lift, measurable gripper contact,
+release, final position within 10 mm of the target and no more than
+4 mm of sampled payload penetration. It repeats the motion with open
+jaws and checks for unintended lift. This mode supports only `warehouse`
+and `kit`. The other scenes use the replay mechanisms described below.
+The small rooms in the social video are separate Blender concept shots.
+
 ## Play a scene
 
 From the root of the Dyna fork, with Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) installed on macOS or Linux, run
@@ -64,6 +94,8 @@ laundry check instead tests sampled towel vertices against both door
 envelopes with a 3 mm clearance threshold. It checks robot contact with the dryer body at eight samples per frame during loading and verifies that the towel stays inside the drum envelope from frame 380 onward.
 
 ## What drives the motion
+
+The following describes the default replays without `--physics`.
 
 - The 45 × 28.75 cm hand towel uses a separate position-based solver with
   gravity, self-contact, a rounded gasket and approximate drum friction.
