@@ -28,10 +28,10 @@ training environment, hardware SDK, Blender or video download is needed.
 | `bath` | Approach with a brush, lift the lid with the other hand and reposition around the bowl while brushing. |
 | `laundry` | Pull a towel out of a washer, carry it to a dryer and feed it into the drum. |
 
-The first laundry run uses curl to download the [128 MiB replay kit](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0).
+The first laundry run uses curl to download the [48 MiB replay kit](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.3.0).
 It verifies the archive by SHA-256 and caches two arrays and a texture in
-`towel_data/`. The native replay uses the original white Taku. The film
-adds a separate interior drum shot.
+`towel_data_v13/`. The native replay uses the original white Taku. The film
+shows the release and withdrawal in one continuous shot.
 
 For a coding agent, paste the following request.
 
@@ -61,9 +61,15 @@ The rigid replay checks also flag wrist joint jumps over 10 degrees per
 frame. In the rack scene, the scripted plug must follow the socket axis
 during final approach and finish within 1 mm of the seating target. The
 laundry check instead tests sampled towel vertices against both door
-envelopes with a 3 mm clearance threshold.
+envelopes with a 3 mm clearance threshold. It checks robot contact with the dryer body at eight samples per frame during loading and verifies that the towel stays inside the drum envelope from frame 380 onward.
 
 ## What drives the motion
+
+- The 45 × 28.75 cm hand towel uses a separate position-based solver with
+  gravity, self-contact, a rounded gasket and approximate drum friction.
+  The initial pinch is staged. Two patches follow the scripted fingertips
+  until release. The rest of the towel moves without a feed force.
+  The replay uses cached vertices and does not solve grasp forces.
 
 - `generate.py` fits arm poses by bounded inverse kinematics. Base motion,
   wheel steering, finger closure, lid rotation and brush strokes are scripted.
@@ -110,12 +116,12 @@ quaternion of each moving prop. The ordering is tied to the pinned model.
 
 In `examples/taku_mobile`, after running the launcher once, get the shared
 [CC0 Poly Haven textures](https://polyhaven.com/license) from our earlier
-[laundry release](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0).
+[laundry release](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.3.0).
 The following commands extract only the material maps and render the first frame.
 
 ```bash
-curl -fL https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Demos.zip -o Taku-Demos.zip
-unzip -j -n Taku-Demos.zip 'Taku-Demos/towel/finishes/*.jpg' -d finishes
+curl -fL https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.3.0/Taku-Towel-v1.3.zip -o Taku-Towel-v1.3.zip
+unzip -j -n Taku-Towel-v1.3.zip 'towel/finishes/*.jpg' -d finishes
 uv run --no-project --python 3.11 --with bpy==4.5.3 --with mujoco==3.14.0 python render.py kit 0
 ```
 

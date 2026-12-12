@@ -24,9 +24,9 @@ import zipfile
 import mujoco as mj
 import numpy as np
 
-URL = "https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Demos.zip"
-SHA = "fe54884f308c119132e3a15d136158c405fdce2aa051a6736336a457ef0ca428"
-CACHE = Path(__file__).resolve().parent / "towel_data"
+URL = "https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.3.0/Taku-Towel-v1.3.zip"
+SHA = "418583ebc814404eedd696d77770862c0fc7388dae63cb2f65bb1b672b90058d"
+CACHE = Path(__file__).resolve().parent / "towel_data_v13"
 
 
 def fetch():
@@ -35,7 +35,7 @@ def fetch():
   if all((CACHE / f).is_file() for f in files):
     return
   CACHE.mkdir(exist_ok=True)
-  archive = CACHE.parent / "Taku-Demos.zip"
+  archive = CACHE.parent / "Taku-Towel-v1.3.zip"
   if not archive.exists():
     partial = CACHE / "download.part"
     subprocess.run(
@@ -48,7 +48,7 @@ def fetch():
   with zipfile.ZipFile(archive) as z:
     for f in files:
       tmp = CACHE / (f + ".tmp")
-      with z.open("Taku-Demos/towel/" + f) as data, tmp.open("wb") as out:
+      with z.open("towel/" + f) as data, tmp.open("wb") as out:
         shutil.copyfileobj(data, out)
       tmp.replace(CACHE / f)
   if archive.parent == CACHE:
@@ -374,6 +374,16 @@ def play(check, root):
       clock = i / 24
       points, _ = sample(clock)
       assert np.isfinite(points).all()
+      # After release and settling, test the open drum before withdrawal
+      # finishes and through the end of the native replay.
+      if i >= 380:
+        radial_distance = np.hypot(points[:, 1] - 0.045, points[:, 2] - 0.69)
+        if (
+            points[:, 0].min() < 0.756
+            or points[:, 0].max() > 1.302
+            or radial_distance.max() > 0.239
+        ):
+          raise ValueError(f"Towel outside dryer at frame {i}")
       for j, (center, angle) in enumerate(((0.925, 1.86), (0.045, q[-1]))):
         u = points[:, 0] - 0.698
         v = points[:, 1] - center - 0.295
@@ -384,6 +394,20 @@ def play(check, root):
         minimum[j] = min(
             minimum[j], np.maximum(axial - 0.036, radial - 0.313).min()
         )
+    data = mj.MjData(model)
+    dryer = model.body("dryer").id
+    for i in range(285, 420):
+      for step in range(8):
+        data.qpos[:] = poses[i] + step / 8 * (poses[i + 1] - poses[i])
+        mj.mj_forward(model, data)
+        for contact in data.contact:
+          bodies = model.geom_bodyid[contact.geom]
+          if (
+              dryer in bodies
+              and any(0 < b < dryer for b in bodies)
+              and contact.dist < -1e-5
+          ):
+            raise ValueError(f"Robot overlaps dryer at frame {i} + {step}/8")
     if min(minimum) <= 0.003:
       raise ValueError("Insufficient door clearance")
     print("Min. vertex clearance in mm (washer, dryer):", minimum * 1000)
