@@ -1,7 +1,33 @@
 # Dyna Robotics · Taku
 
 Dyna Robotics modified this README for its fork of [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground).
-The fork adds laundry and tabletop scenes plus 16 optional outfits for Taku.
+The fork adds mobile manipulation replays, laundry and tabletop scenes, and 16 optional outfits.
+
+### Taku in motion
+
+**MuJoCo simulation · Scripted motion · Rendered in Blender Cycles**
+
+[Watch the 30-second film](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.1.0/Taku-In-Motion.mp4)
+or [run the four replays](examples/taku_mobile/README.md) for warehouse transfer,
+two-part kitting, server tray extraction and toilet cleaning.
+
+![Four Dyna mobile manipulation examples](examples/taku_mobile/preview.jpg)
+
+With Git and [uv](https://docs.astral.sh/uv/getting-started/installation/), run
+
+```bash
+git clone --depth 1 https://github.com/dyna-robotics/mujoco_playground.git
+cd mujoco_playground
+bash examples/taku_mobile/run.sh --scene=warehouse
+```
+
+Change `warehouse` to `kit`, `rack` or `bath`. Add `--check` for a headless
+run. The native viewer has simpler materials. The base and grasps are
+scripted, with separate physics models for the slide and object settling.
+See [what drives the motion](examples/taku_mobile/README.md#what-drives-the-motion)
+and the [coding agent prompt](examples/taku_mobile/README.md#play-a-scene).
+
+### Laundry and wardrobe
 
 [![Taku carrying a striped towel and lifting a cotton T-shirt](mujoco_playground/robots/dyna_taku/laundry.jpg)](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0)
 
@@ -15,7 +41,7 @@ The fork adds laundry and tabletop scenes plus 16 optional outfits for Taku.
 | --- | --- |
 | **Official** · [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/dyna_taku) | The Taku robot model (MJCF), meshes, textures and a basic scene. |
 | **Official** · [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground/tree/main/mujoco_playground/robots/dyna_taku) | The Taku model loader, robot constants and tests. |
-| **Dyna Robotics** · [This fork](mujoco_playground/robots/dyna_taku) | The laundry scene, hinged washer and dryer, [three workstations](#tabletop-workstations), and 16 outfits. |
+| **Dyna Robotics** · [This fork](mujoco_playground/robots/dyna_taku) | [Mobile replays](examples/taku_mobile), the laundry scene, hinged washer and dryer, [three workstations](#tabletop-workstations), and 16 outfits. |
 | **Dyna Robotics** · [Demo release](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0) | The two rendered videos, replay code, cloth solvers, textures and motion caches. |
 
 The laundry footage above shows Dyna's additions. To reproduce it, download the Dyna demo release.
