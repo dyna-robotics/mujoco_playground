@@ -42,9 +42,10 @@ cd mujoco_playground
 uv run --frozen --python 3.12 --group cpu --no-default-groups python - <<'PY'
 import os
 import mujoco
-from mujoco_playground.robots.dyna_taku.sim import laundry, wardrobe
+from mujoco_playground.robots.dyna_taku.sim import laundry, wardrobe, workstations
 
-spec = laundry.laundry_scene()
+layout = os.getenv("TAKU_SCENE", "laundry")
+spec = laundry.laundry_scene() if layout == "laundry" else workstations.workstation(layout)
 if outfit := os.getenv("TAKU_OUTFIT"):
     wardrobe.dress(spec, outfit)
 model = spec.compile()
@@ -52,9 +53,12 @@ data = mujoco.MjData(model)
 mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
 mujoco.mj_forward(model, data)
 assert model.nu == 31
-for door in ("washer_hinge", "dryer_hinge"):
-    assert data.joint(door).qpos[0] > 0
-print("Taku ready: 31 actuators, both doors open", flush=True)
+if layout == "laundry":
+    for door in ("washer_hinge", "dryer_hinge"):
+        assert data.joint(door).qpos[0] > 0
+    print("Taku ready: 31 actuators, both doors open", flush=True)
+else:
+    print(f"Taku ready: 31 actuators, {layout} workstation", flush=True)
 if os.getenv("TAKU_HEADLESS") != "1":
     import mujoco.viewer
     mujoco.viewer.launch(model, data)
@@ -79,7 +83,7 @@ Paste this into Codex, Claude Code or another coding agent with terminal access.
 Set up Dyna Taku in simulation only. Use the current checkout if it is
 https://github.com/dyna-robotics/mujoco_playground, otherwise clone that fork
 into a new directory. Read AGENTS.md and the root README's Taku quick start.
-Use its CPU command with TAKU_HEADLESS=1 and TAKU_OUTFIT=chef. Verify that
+Use its CPU command with TAKU_SCENE=laundry, TAKU_HEADLESS=1 and TAKU_OUTFIT=chef. Verify that
 Taku has 31 actuators and both doors are open. If a desktop display is
 available, unset TAKU_HEADLESS and launch the chef scene in the viewer.
 Report the result and the command to rerun it. Leave tracked files unchanged.
@@ -87,13 +91,9 @@ Report the result and the command to rerun it. Leave tracked files unchanged.
 
 ## Tabletop workstations
 
-To explore a different Dyna scene, replace `spec = laundry.laundry_scene()`
-in the quick start with these two lines.
-
-```python
-from mujoco_playground.robots.dyna_taku.sim import workstations
-spec = workstations.workstation("packing")
-```
+Run `export TAKU_SCENE=packing` and repeat the quick start from `uv run`
+through `PY`. Substitute `amenities` or `fixture` for `packing` to switch
+scenes. Run `unset TAKU_SCENE` to return to the laundry room.
 
 | Layout | Try in the viewer |
 | --- | --- |
