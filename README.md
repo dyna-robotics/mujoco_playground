@@ -1,3 +1,25 @@
+# Dyna Robotics · Taku
+
+This Dyna Robotics fork of [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground)
+adds a laundry room with hinged appliance doors and 16 optional outfits for Taku.
+
+[![Taku carrying a striped towel and lifting a cotton T-shirt](mujoco_playground/robots/dyna_taku/laundry.jpg)](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0)
+
+[Washer to dryer · 25.5 s](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Towel.mp4)
+ · [T-shirt pickup · 20 s](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Dryer.mp4)
+ · [Outfit gallery](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Wardrobe.png)
+
+**Explore in MuJoCo.** [Open the laundry scene](mujoco_playground/robots/dyna_taku/README.md#laundry-scene)
+and [try an outfit](mujoco_playground/robots/dyna_taku/README.md#optional-costumes).
+Outfits follow the robot without changing its mass or collisions.
+
+**Replay the demos.** [Download the demo kit](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Demos.zip)
+for the motion data, cloth solvers, textures and rendering scripts. The videos
+use scripted poses, assisted fabric grasps and offline Cycles rendering.
+They show simulated replays and do not demonstrate an autonomous policy.
+
+---
+
 # MuJoCo Playground
 
 [![Build](https://img.shields.io/github/actions/workflow/status/google-deepmind/mujoco_playground/ci.yml?branch=main)](https://github.com/google-deepmind/mujoco_playground/actions)
