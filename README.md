@@ -9,6 +9,17 @@ The fork adds a laundry room with hinged appliance doors and 16 optional outfits
  · [T-shirt pickup · 20 s](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Dryer.mp4)
  · [Outfit gallery](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.0.0/Taku-Wardrobe.png)
 
+## Where to find Taku
+
+| Repository | What's included |
+| --- | --- |
+| **Official** · [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/dyna_taku) | The Taku robot model (MJCF), meshes, textures and a basic scene. |
+| **Official** · [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground/tree/main/mujoco_playground/robots/dyna_taku) | The Taku model loader, robot constants and tests. |
+| **Dyna Robotics** · [This fork](mujoco_playground/robots/dyna_taku) | The laundry scene, hinged washer and dryer, and 16 outfits. |
+| **Dyna Robotics** · [Demo release](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0) | The two rendered videos, replay code, cloth solvers, textures and motion caches. |
+
+The laundry footage above shows Dyna's additions. To reproduce it, download the Dyna demo release.
+
 **Explore in MuJoCo.** [Open the laundry scene](mujoco_playground/robots/dyna_taku/README.md#laundry-scene)
 and [try an outfit](mujoco_playground/robots/dyna_taku/README.md#optional-costumes).
 Outfits follow the robot without changing its mass or collisions.
