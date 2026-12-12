@@ -405,6 +405,8 @@ def main(argv):
     return parents[group]
 
   def build(g, k, p, s, mat, r=0, ang=(0, 0, 0)):
+    if g.startswith("cable_"):
+      return
     m = mats[mat]
     if k == "box":
       o = boxgeom(s, m, r)
@@ -441,6 +443,18 @@ def main(argv):
     return o
 
   layout(name, build)
+  if name == "rack":
+    lead = b.data.curves.new("Cable", "CURVE")
+    lead.dimensions = "3D"
+    lead.bevel_depth = 0.006
+    lead.bevel_resolution = 4
+    lead.materials.append(mats["teal"])
+    scene.collection.objects.link(b.data.objects.new("Cable", lead))
+    spline = lead.splines.new("NURBS")
+    spline.points.add(37)
+    spline.order_u = 3
+    spline.use_endpoint_u = True
+    links = [cache[f"cable_{j}"] for j in range(36)]
   if name == "bath":
     light((-0.78, -1.7, 2.47), (-0.3, 0, 0.45), 154, 1.9, 1.7, (1, 0.94, 0.86))
     light((-0.42, 1.41, 2.24), (-0.4, 0, 0.82), 120, 1.7, 1.5, (0.8, 0.91, 1))
@@ -466,6 +480,12 @@ def main(argv):
       o.location = a[:3]
       o.rotation_mode = "QUATERNION"
       o.rotation_quaternion = a[3:7]
+    if name == "rack":
+      points = [cache["plug"][i, :3] + [0.019, -0.055, 0]]
+      points.extend(link[i, :3] for link in links)
+      points.append([-0.153, -0.565, 1.874])
+      for knot, point in zip(spline.points, points):
+        knot.co = (*point, 1.0)
     shot = cache["cam"][i]
     cam.location = shot[:3]
     aim(cam, shot[3:6])

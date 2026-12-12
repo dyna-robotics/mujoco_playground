@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Inspect the four scripted mobile manipulation replays in MuJoCo."""
+"""Inspect the five scripted mobile manipulation replays in MuJoCo."""
 
 import math
 from pathlib import Path
@@ -24,7 +24,7 @@ from geometry import layout
 import mujoco as mj
 import numpy as np
 
-SCENES = ('bath', 'kit', 'rack', 'warehouse')
+SCENES = ('bath', 'kit', 'rack', 'warehouse', 'laundry')
 ROOT = Path(__file__).resolve().parent
 SCENE = flags.DEFINE_enum(
     'scene', 'warehouse', SCENES, 'Which example to replay'
@@ -104,7 +104,10 @@ def load(name, root):
     }[k]
     quat = np.zeros(4)
     mj.mju_euler2Quat(quat, np.asarray(ang, dtype=float), 'XYZ')
-    body.add_geom(type=kind, pos=p, size=s, rgba=rgba, quat=quat)
+    geom = body.add_geom(type=kind, pos=p, size=s, rgba=rgba, quat=quat)
+    if g.startswith('cable_'):
+      geom.contype = 2
+      geom.conaffinity = 1
 
   layout(name, add)
   model = spec.compile()
@@ -123,6 +126,22 @@ def pose(model, data, track, i):
 
 
 def check(model, data, track):
+  wrist = track['q'][:, [26, 27, 28, 35, 36, 37]]
+  delta = np.max(np.abs(np.diff(wrist, axis=0)))
+  print(f'Peak wrist joint change: {np.rad2deg(delta):.2f} degrees per frame')
+  if delta > np.deg2rad(10):
+    raise ValueError('Unexpected wrist jump')
+  if 'plug' in track:
+    # Check lateral alignment for the final straight approach and seating.
+    plug = track['plug'][:, :3]
+    aligned = plug[plug[:, 0] > -0.125]
+    if (
+        not len(aligned)
+        or np.max(abs(aligned[:, 1:] - [-0.068, 0.862])) > 0.001
+    ):
+      raise ValueError('Connector missed the socket axis')
+    if np.linalg.norm(plug[-1] - [-0.096, -0.068, 0.862]) > 0.001:
+      raise ValueError('Connector did not reach its seated position')
   worst_slide = 0.0
   last = None
   # Compare steering axes against travel in each wheel's local frame.
@@ -171,6 +190,11 @@ def camera(cam, shot):
 
 def main(argv):
   del argv
+  if SCENE.value == 'laundry':
+    import laundry
+
+    laundry.play(CHECK.value, MODEL.value)
+    return
   model, data, track = load(SCENE.value, MODEL.value)
   if CHECK.value:
     check(model, data, track)

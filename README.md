@@ -7,11 +7,10 @@ The fork adds mobile manipulation replays, laundry and tabletop scenes, and 16 o
 
 **MuJoCo simulation · Scripted motion · Rendered in Blender Cycles**
 
-[Watch the 30-second film](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.1.0/Taku-In-Motion.mp4)
-or [run the four replays](examples/taku_mobile/README.md) for warehouse transfer,
-two-part kitting, server tray extraction and toilet cleaning.
+[Watch the 40-second film](https://github.com/dyna-robotics/mujoco_playground/releases/download/taku-v1.2.0/Taku-In-Motion-v1.2.mp4)
+or [run all five replays](examples/taku_mobile/README.md) for server tray insertion and cabling, warehouse transfer, two-part kitting, toilet cleaning and laundry.
 
-![Four Dyna mobile manipulation examples](examples/taku_mobile/preview.jpg)
+![Five Dyna mobile manipulation examples](examples/taku_mobile/preview.jpg)
 
 With Git and [uv](https://docs.astral.sh/uv/getting-started/installation/), run
 
@@ -21,7 +20,7 @@ cd mujoco_playground
 bash examples/taku_mobile/run.sh --scene=warehouse
 ```
 
-Change `warehouse` to `kit`, `rack` or `bath`. Add `--check` for a headless
+Change `warehouse` to `kit`, `rack`, `bath` or `laundry`. The first laundry run also downloads a 128 MiB archive. Add `--check` for a headless
 run. The native viewer has simpler materials. The base and grasps are
 scripted, with separate physics models for the slide and object settling.
 See [what drives the motion](examples/taku_mobile/README.md#what-drives-the-motion)

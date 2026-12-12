@@ -4,7 +4,7 @@
 
 These examples come from Dyna Robotics. They use the public Taku model in
 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/526cc497b73413ecd990200b926be9357c6e6b26/dyna_taku).
-The four environments, trajectories and film are specific to this fork.
+The five environments, trajectories and film are specific to this fork.
 The examples illustrate coordinated motion. They do not measure policy
 performance, cleaning effectiveness or real deployment success.
 
@@ -24,14 +24,20 @@ training environment, hardware SDK, Blender or video download is needed.
 | --- | --- |
 | `warehouse` | Follow a moving carton, grasp its two tabs, turn through 90 degrees and lower it onto a pallet. |
 | `kit` | Lift two parts, rotate the base and narrow the spacing between grippers to match a second fixture. |
-| `rack` | Approach the rack, grasp the handles and roll backwards with a sliding server tray. |
+| `rack` | Push a server tray home, brace it with the left hand and seat the cable connector with the right. |
 | `bath` | Approach with a brush, lift the lid with the other hand and reposition around the bowl while brushing. |
+| `laundry` | Pull a towel out of a washer, carry it to a dryer and feed it into the drum. |
+
+The first laundry run uses curl to download the [128 MiB replay kit](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0).
+It verifies the archive by SHA-256 and caches two arrays and a texture in
+`towel_data/`. The native replay uses the original white Taku. The film
+adds a separate interior drum shot.
 
 For a coding agent, paste the following request.
 
 ```text
 Use the Dyna Robotics mujoco_playground fork. Read examples/taku_mobile/README.md.
-Run all four headless checks from the repo root. Report any overlaps in mm.
+Run all five headless checks from the repo root. Report any overlaps in mm.
 If a display is available, launch the warehouse replay with run.sh.
 Use simulation only. Leave tracked files unchanged.
 ```
@@ -39,17 +45,23 @@ Use simulation only. Leave tracked files unchanged.
 ## Check motion without a window
 
 ```bash
-for scene in warehouse kit rack bath; do
+for scene in warehouse kit rack bath laundry; do
   bash examples/taku_mobile/run.sh --scene="$scene" --check || exit 1
 done
 ```
 
-The check calls MuJoCo forward kinematics and collision detection at each
+For the four rigid scenes, the check calls MuJoCo forward kinematics and collision detection at each
 recorded frame. It reports signed distances (negative means overlap) and
 the lateral displacement of the steering pivots relative to wheel headings.
 The regression thresholds are 4 mm overlap and 8 mm lateral travel per frame.
 They are example-specific tolerances, not safety limits. Sampling can miss
 events between frames. Wheel pivot travel is an approximation of slip.
+
+The rigid replay checks also flag wrist joint jumps over 10 degrees per
+frame. In the rack scene, the scripted plug must follow the socket axis
+during final approach and finish within 1 mm of the seating target. The
+laundry check instead tests sampled towel vertices against both door
+envelopes with a 3 mm clearance threshold.
 
 ## What drives the motion
 
@@ -57,6 +69,12 @@ events between frames. Wheel pivot travel is an approximation of slip.
   wheel steering, finger closure, lid rotation and brush strokes are scripted.
   The objects follow prescribed grasps. Grip forces, balance and traction
   are not solved in a coupled robot simulation.
+- The arm solver biases the wrists toward neutral and penalizes abrupt changes
+  between frames. The torso leans into the reach. The grippers align before
+  closing and the arms share the lift.
+- The rack cable uses 36 links along a prescribed curved path from a fixed
+  overhead anchor to the plug. Its motion is illustrative. There is no
+  elastic cable solver, latch model or insertion-force feedback.
 - The server slide uses a separate one-dimensional MuJoCo model with damping,
   friction and a spring target. After release, the parts and carton use vertical
   settling trajectories from separate MuJoCo drop tests on a plane.
@@ -77,6 +95,11 @@ repository root. Replace `kit` with another scene name as needed.
 cd examples/taku_mobile
 uv run --no-project --python 3.11 --with mujoco==3.14.0 --with scipy python generate.py --scene=kit
 ```
+
+This generator covers `warehouse`, `kit`, `rack` and `bath`. For the towel
+solver and rendering scripts, see the `towel/` directory in the linked
+laundry kit. To render the plain robot as in the film, omit the
+`sim.wardrobe.dress(spec, name)` call in `towel/dressed/render.py`.
 
 The new file is in `generated/kit.npz`. The player and renderer load the
 bundled archives next to their source files. Each archive contains numeric

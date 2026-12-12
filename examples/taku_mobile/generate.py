@@ -49,31 +49,40 @@ def turn(yaw):
   )
 
 
-def ik(k, pos, rot, alignment):
-  """Fit one arm to a fingertip midpoint, biasing the wrist toward the grip axis."""
+def ik(k, pos, rot, pitch):
+  """Track the contact point while sharing motion with the shoulder and elbow.
+
+  Pitch is the approach angle in the local base frame. Penalizing wrist
+  deviation and large frame-to-frame changes discourages alternate IK
+  solutions that reach the same contact point by flipping the gripper.
+  """
   j = 22 + k * 9
   site = 4 + k * 3
   seed = q[j : j + 7].copy()
 
   def err(a):
     q[j : j + 7] = a
-    m.mj_kinematics(M, D)
-    m.mj_camlight(M, D)
     m.mj_fwdPosition(M, D)
     wrist, u, v = D.site_xpos[site : site + 3]
     return np.r_[
-        ((u + v) * 0.5 - pos) * 260,
-        ((wrist - (u + v) * 0.5) @ rot - [-0.111, 0, 0.114]) * 23,
-        ((v - u) @ rot)[[0, 2]] * alignment,
-        (a - seed) * 0.64,
-        a * 0.036,
+        ((u + v) * 0.5 - pos) * 1100,
+        (
+            (wrist - (u + v) * 0.5) @ rot
+            - [-0.159 * cos(pitch), 0, 0.159 * sin(pitch)]
+        )
+        * 22,
+        ((v - u) @ rot)[[0, 2]] * 178,
+        (a - seed) * 1.22,
+        a[4:] * [1.22, 1.04, 1.24],
+        a[:3] * 0.17,
+        max(0.0, -a[3] - 2.12) * 1.5,
     ]
 
   res = least_squares(
       err, seed, bounds=M.jnt_range[16 + 9 * k : 23 + 9 * k].T, max_nfev=22
   )
   q[j : j + 7] = res.x
-  return np.linalg.norm(res.fun[:3]) / 260
+  return np.linalg.norm(res.fun[:3]) / 1100
 
 
 q[22:29] = [0.10, -0.3, -0.2, -1.64, -0.18, 0.53, 0.25]
@@ -108,19 +117,12 @@ def wheel_angles(poses, wheels):
 def factory(name):
   poses = []
   wheels = []
-  frames = {'rack': 120, 'kit': 144, 'warehouse': 168}[name]
+  frames = {'kit': 144, 'warehouse': 168}[name]
 
   def rigid(pt, theta=0):
     return np.r_[pt, cos(theta / 2), 0, 0, sin(theta / 2)]
 
   cache = defaultdict(list)
-  # MuJoCo slide with viscous resistance; the wrist goal pulls via compliant coupling.
-  rail = m.MjModel.from_xml_string(
-      '<mujoco><option timestep=".001"/><worldbody><body><joint type="slide"'
-      ' axis="1 0 0" range="-.5 .0" damping="8" frictionloss="2"/><geom'
-      ' type="box" size=".34 .23 .05" mass="9"/></body></worldbody></mujoco>'
-  )
-  slide = m.MjData(rail)
 
   def settle(kit):
     h = 0.011 if kit else 0.108
@@ -147,147 +149,117 @@ def factory(name):
   heights = settle(kit)
   for i in range(frames):
     t = i / (frames - 1)
-    if name == 'rack':
-      reach = ease(t, 0, 0.30)
-      pull = ease(t, 0.33, 0.85)
-      for k in range(42):
-        slide.qfrc_applied[0] = (
-            6400 * (-pull * 0.456 - slide.qpos[0]) - 355 * slide.qvel[0]
-        )
-        m.mj_step(rail, slide)
-      server = slide.qpos[0]
-      cache['server'].append(rigid([server, 0, 0]))
-      cache['rails'].append(rigid([server * 0.75, 0, 0]))
-      pos = np.array(
-          [-0.608 - 0.28 * (1 - reach) - 0.477 * pull, 0.38 * (1 - reach), 0]
-      )
-      yaw = -0.22 * (1 - reach)
-      rot = turn(yaw)
-      q[15:18] = [0.197, 0.52, -0.5]
-      fingers = 0.034 - 0.023 * ease(t, 0.286, 0.343)
-      targets = [
-          mix(
-              pos + rot @ [0.495, s * 0.28, 0.93],
-              [server - 0.064, s * 0.215, 0.862],
-              reach,
-          )
-          for s in [-1, 1]
-      ]
-      cam = [
-          -0.31 - 0.2 * t,
-          -2.94 + 0.55 * t,
-          1.54,
-          -0.585 - 0.14 * pull,
-          0.0,
-          0.872,
-          40,
-      ]
-      if i >= 78:
-        cam = [-1.55, -1.16, 1.68, -0.37, 0, 0.86, 54]
-    else:
-      reach = ease(t, 0, 0.196)
-      lift = ease(t, 0.225, 0.362)
-      travel = ease(t, 0.277 if kit else 0.228, 0.855)
-      pivot = ease(t, 0.342, 0.797)
-      lower = ease(t, 0.735, 0.875)
-      release = ease(t, 0.866, 0.921)
-      out = ease(t, 0.92, 1)
-      yaw = -pi / 2 * pivot
-      rot = turn(yaw)
-      speed = 0 if kit else 0.221
-      run = speed * (0.205 - t) * frames / 24
-      end = np.array([-1.26, -1.76, 0]) if kit else np.array([-1.2, -2.35, 0])
-      offset = 0.526 if kit else 0.585
-      origin = np.array([-offset, 0.0, 0])
-      pos = mix(origin, end + [0, offset, 0], travel)
-      pos += np.array([
-          -0.151 * (1 - reach) - 0.22 * sin(travel * pi),
-          run * (1 - travel),
-          0,
+    reach = ease(t, 0, 0.196)
+    lift = ease(t, 0.225, 0.362)
+    travel = ease(t, 0.277 if kit else 0.228, 0.855)
+    pivot = ease(t, 0.342, 0.797)
+    lower = ease(t, 0.735, 0.875)
+    release = ease(t, 0.866, 0.921)
+    out = ease(t, 0.92, 1)
+    yaw = -pi / 2 * pivot
+    rot = turn(yaw)
+    speed = 0 if kit else 0.221
+    run = speed * (0.205 - t) * frames / 24
+    end = np.array([-1.26, -1.76, 0]) if kit else np.array([-1.2, -2.35, 0])
+    offset = 0.526 if kit else 0.585
+    origin = np.array([-offset, 0.0, 0])
+    pos = mix(origin, end + [0, offset, 0], travel)
+    pos += np.array([
+        -0.151 * (1 - reach) - 0.22 * sin(travel * pi),
+        run * (1 - travel),
+        0,
+    ])
+    if kit:
+      pos[1] += 0.25 * (1 - ease(t, 0, 0.119))
+    # Lead the reach with the torso, then share the lift across the arms and trunk.
+    extension = 0.033 * reach - 0.026 * (lift - lower) - 0.017 * out
+    q[15:18] = (
+        [0.129 + extension, 0.476, -0.51]
+        if kit
+        else [0.116 + extension, 0.43, -0.515]
+    )
+    fingers = 0.034 - (0.0097 if kit else 0.0216) * (
+        ease(t, 0.18, 0.227) - release
+    )
+    start_z = 0.767 if kit else 0.776
+    final = 0.767 if kit else 0.775
+    z = (
+        start_z
+        + (0.086 if kit else 0.102) * lift
+        - (start_z + (0.086 if kit else 0.102) - final - 0.007) * lower
+    )
+    targets = []
+    obj_z = (
+        heights[min(29, i - round((frames - 1) * 0.882))] if t >= 0.882 else z
+    )
+    for side, g in [(-1, 'leftpart'), (1, 'rightpart')]:
+      span = (0.275 - 0.107 * ease(t, 0.34, 0.77)) if kit else 0.218
+      local = np.array([
+          offset - (0.008 if kit else 0.045) * sin(travel * pi),
+          side * span,
+          z,
       ])
+      p = pos + rot @ local
       if kit:
-        pos[1] += 0.25 * (1 - ease(t, 0, 0.119))
-      q[15:18] = [0.207, 0.52, -0.5] if kit else [0.136, 0.415, -0.47]
-      fingers = 0.034 - (0.0097 if kit else 0.0216) * (
-          ease(t, 0.18, 0.227) - release
-      )
-      start_z = 0.767 if kit else 0.776
-      final = 0.767 if kit else 0.775
-      z = (
-          start_z
-          + (0.086 if kit else 0.102) * lift
-          - (start_z + (0.086 if kit else 0.102) - final - 0.007) * lower
-      )
-      targets = []
-      obj_z = (
-          heights[min(29, i - round((frames - 1) * 0.882))] if t >= 0.882 else z
-      )
-      for side, g in [(-1, 'leftpart'), (1, 'rightpart')]:
-        span = (0.275 - 0.107 * ease(t, 0.34, 0.77)) if kit else 0.218
-        local = np.array([
-            offset - (0.008 if kit else 0.045) * sin(travel * pi),
-            side * span,
-            z,
-        ])
-        p = pos + rot @ local
-        if kit:
-          cache[g].append(
-              rigid(
-                  [0, side * 0.275, start_z] if t < 0.205 else [*p[:2], obj_z],
-                  yaw,
-              )
-          )
-        targets.append(
-            p
-            + rot
-            @ [
-                -0.076 * (1 - reach) - 0.021 * out,
-                side
-                * (
-                    (0.016 if kit else 0.029)
-                    * (1 - ease(t, 0, 0.102 if kit else 0.135))
-                    + 0.03 * out
-                ),
-                (0.071 if kit else 0.24) + 0.075 * (1 - reach) + 0.077 * out,
-            ]
-        )
-      if not kit:
-        cache['parcel'].append(
+        cache[g].append(
             rigid(
-                [0, run, start_z]
-                if t < 0.205
-                else [*(pos + rot @ [local[0], 0, 0])[:2], obj_z],
+                [0, side * 0.275, start_z] if t < 0.205 else [*p[:2], obj_z],
                 yaw,
             )
         )
-        cache['next'].append(rigid([0, run + 1.18, start_z]))
-      if kit:
-        cam = [
-            1.27,
-            -2.66 - 0.23 * t,
-            2.04,
-            *(pos + 0.32 * rot[:, 0])[:2],
-            0.85,
-            39 + 5 * t,
-        ]
-        if t > 0.641:
-          cam = [-1.45, -2.82, 1.78, -1.26, -1.68, 0.872, 48 + 13 * t]
-      else:
-        cam = [
-            1.45 - 0.66 * t,
-            -1.87 - 2.25 * t,
-            1.78,
-            *(pos + 0.297 * rot[:, 0])[:2],
-            0.85,
-            36,
-        ]
+      targets.append(
+          p
+          + rot
+          @ [
+              -0.076 * (1 - reach) - 0.021 * out,
+              side
+              * (
+                  (0.016 if kit else 0.029)
+                  * (1 - ease(t, 0, 0.102 if kit else 0.135))
+                  + 0.03 * out
+              ),
+              (0.071 if kit else 0.24) + 0.075 * (1 - reach) + 0.077 * out,
+          ]
+      )
+    if not kit:
+      cache['parcel'].append(
+          rigid(
+              [0, run, start_z]
+              if t < 0.205
+              else [*(pos + rot @ [local[0], 0, 0])[:2], obj_z],
+              yaw,
+          )
+      )
+      cache['next'].append(rigid([0, run + 1.18, start_z]))
+    if kit:
+      cam = [
+          1.27,
+          -2.66 - 0.23 * t,
+          2.04,
+          *(pos + 0.32 * rot[:, 0])[:2],
+          0.85,
+          39 + 5 * t,
+      ]
+      if t > 0.641:
+        cam = [-1.45, -2.82, 1.78, -1.26, -1.68, 0.872, 48 + 13 * t]
+    else:
+      cam = [
+          1.45 - 0.66 * t,
+          -1.87 - 2.25 * t,
+          1.78,
+          *(pos + 0.297 * rot[:, 0])[:2],
+          0.85,
+          36,
+      ]
     q[:3] = pos
     q[3:7] = rigid(pos, yaw)[3:]
     q[19] = -0.17 * sin(t * 2 * pi)
     q[20] = 0.409
     q[29:31] = q[38:40] = [-fingers, fingers]
+    # Pre-align before closing. Keep a stable grip until the payload settles.
+    pitch = 0.40 if kit else 0.28
     err = [
-        ik(k, tar, rot, {'kit': 90, 'warehouse': 320, 'rack': 65}[name])
+        ik(k, tar, rot, pitch + 0.16 * (1 - reach))
         for k, tar in enumerate(targets)
     ]
     m.mj_forward(M, D)
@@ -298,7 +270,7 @@ def factory(name):
     cache['cam'].append(cam)
   poses = np.array(poses)
   cache['q'] = wheel_angles(poses, wheels)
-  start, end = {'kit': (5, 137), 'warehouse': (12, 168), 'rack': (0, 120)}[name]
+  start, end = {'kit': (5, 137), 'warehouse': (12, 168)}[name]
   return {key: np.asarray(rows)[start:end] for key, rows in cache.items()}
 
 
@@ -330,7 +302,7 @@ def bathroom():
     q[15:18] = (
         mix([0.13, 0.55, -0.51], [0.402, 0.68, -0.55], reach)
         + lean * np.array([0.003, 0.07, -0.12])
-        + retreat * np.array([-0.065, -0.05, 0.087])
+        + retreat * np.array([-0.08, -0.075, 0.072])
     )
     q[19] = 0.18 - 0.47 * ease(t, 5.16, 7) + 0.12 * cos(t * 3) * retreat
     q[20] = 0.30 + 0.19 * reach
@@ -347,9 +319,9 @@ def bathroom():
         [-0.077 * (ease(t, 5.30, 5.87) - ease(t, 5.98, 6.95)), 0, 0]
     )
     phase = pi * 2 * (t - 7.0) * 0.78 - pi * 0.5
-    clean = ease(t, 5.02, 7.04)
+    clean = ease(t, 4.74, 7.13)
     head = mix(
-        pos + rot @ [0.555, -0.39, 0.477],
+        pos + rot @ [0.555 + 0.17 * reach + 0.092 * lean, -0.39, 0.477],
         [
             0.093 * cos(phase) - 0.001,
             0.063 * sin(phase),
@@ -361,8 +333,8 @@ def bathroom():
         ease(t, 4.6, 5.88) - ease(t, 6.05, 7.22)
     ) + 0.147 * ease(t, 11.1, 12)
     grip = head + rot @ [-0.067, -0.019, 0.357]
-    e1 = ik(0, grip, rot, 65)
-    e2 = ik(1, left, rot, 65)
+    e1 = ik(0, grip, rot, 0.46 + 0.39 * clean + 0.08 * sin(phase) * clean)
+    e2 = ik(1, left, rot, 0.62 + 0.58 * reach - 0.94 * openlid + 0.33 * retreat)
     m.mj_forward(M, D)
     actual = D.site_xpos[5:7].mean(0).copy()
     heads.append(head)
@@ -423,10 +395,128 @@ def bathroom():
   }
 
 
+def cable_pose(plug):
+  """Shape a hanging lead with a fixed top anchor and equal-length links."""
+  a = plug + np.array([0.019, -0.064, 0])
+  b = np.array([-0.153, -0.565, 1.865])
+  length = 36 * 0.033
+  # Bend the slack away from the gripper. The lead is kinematic.
+  u = np.linspace(0, 1, 361)[:, None]
+  line = a + u * (b - a)
+  bow = np.sin(np.pi * u) * np.array([-0.31, -0.89, -1.42])
+  low, high = 0.0, 1.2
+  for _ in range(24):
+    amp = (low + high) / 2
+    pts = line + amp * bow
+    arc = np.r_[0, np.linalg.norm(np.diff(pts, axis=0), axis=1).cumsum()]
+    if arc[-1] < length:
+      low = amp
+    else:
+      high = amp
+  p = np.column_stack(
+      [np.interp(np.linspace(0, arc[-1], 37), arc, col) for col in pts.T]
+  )
+  for j, (s, e) in enumerate(zip(p, p[1:])):
+    unit = (e - s) / np.linalg.norm(e - s)
+    quat = np.array([1 + unit[2], -unit[1], unit[0], 0])
+    yield f'cable_{j}', np.r_[(s + e) / 2, quat / np.linalg.norm(quat)]
+
+
+def rack_task():
+  """Drive the tray in, park the left hand and move a plug into its socket."""
+  cache = defaultdict(list)
+  slide_model = m.MjModel.from_xml_string(
+      '<mujoco><option timestep=".001"/><worldbody><body><joint type="slide"'
+      ' axis="1 0 0" range="-.5 .0" damping="8" frictionloss="2"/><geom'
+      ' type="box" size=".34 .23 .05" mass="9"/></body></worldbody></mujoco>'
+  )
+  slide = m.MjData(slide_model)
+  slide.qpos[0] = -0.456
+  wheels = []
+  poses = []
+  for i in range(204):
+    t = i / 24
+    push = ease(t, 0.25, 3.02)
+    for _ in range(42):
+      slide.qfrc_applied[0] = (
+          6400 * (-0.456 * (1 - push) - slide.qpos[0]) - 355 * slide.qvel[0]
+      )
+      m.mj_step(slide_model, slide)
+    x = slide.qpos[0]
+    cache['server'].append([x, 0, 0, 1, 0, 0, 0])
+    cache['rails'].append([x * 0.75, 0, 0, 1, 0, 0, 0])
+    fetch = ease(t, 3.56, 4.76)
+    go = ease(t, 5.14, 6.79)
+    insert = ease(t, 6.98, 7.64)
+    retract = ease(t, 7.86, 8.53)
+    yaw = -0.119 * fetch * (1 - go)
+    rot = turn(yaw)
+    base = np.array([
+        -0.65 - 0.456 * (1 - push) + 0.041 * fetch * (1 - go),
+        -0.101 * fetch * (1 - go) + 0.070 * go,
+        0,
+    ])
+    q[:3] = base
+    q[3:7] = [cos(yaw / 2), 0, 0, sin(yaw / 2)]
+    q[15:18] = [0.127 + 0.026 * push - 0.073 * fetch + 0.031 * go, 0.47, -0.49]
+    q[19] = -0.37 * ease(t, 2.74, 4.24) + 0.28 * ease(t, 4.97, 6.46)
+    q[20] = 0.42 - 0.16 * fetch + 0.18 * go
+    fingers = (
+        0.011
+        + 0.023 * ease(t, 3.03, 3.32)
+        - 0.021 * ease(t, 4.72, 5.07)
+        + 0.021 * ease(t, 7.69, 7.94)
+    )
+    q[29:31] = [-fingers, fingers]
+    q[38:40] = [-0.011, 0.011]
+    start = np.array([-0.164, -0.424, 1.018])
+    port = np.array([-0.096, -0.068, 0.862])
+    plug = mix(start, port - [0.076, 0, 0], go)
+    plug[0] += 0.076 * insert - 0.074 * sin(pi * go)
+    plug[2] += 0.022 * sin(pi * go)
+    for key, link in cable_pose(plug):
+      cache[key].append(link)
+    cache['plug'].append([*plug, 1, 0, 0, 0])
+    right = mix([x - 0.064, -0.215, 0.862], plug, fetch)
+    right[0] -= (
+        0.105 * (ease(t, 3.30, 3.84) - ease(t, 4.22, 4.74)) + 0.056 * retract
+    )
+    right[2] += 0.025 * retract
+    right[1] -= 0.041 * retract**2
+    if i == 0:
+      for _ in range(8):
+        ik(0, right, rot, 0.188)
+        ik(1, [x - 0.064, 0.215, 0.862], rot, 0.19)
+    errors = [
+        ik(0, right, rot, 0.188 + 0.082 * fetch),
+        ik(1, [x - 0.064, 0.215, 0.862], rot, 0.19),
+    ]
+    m.mj_forward(M, D)
+    if i % 24 == 0 or max(errors) > 0.002:
+      print(i, np.round(np.array(errors) * 1000, 1))
+    poses.append(q.copy())
+    wheels.append(D.xanchor[1:9:2, :2].copy())
+    if i < 75:
+      shot = [-0.32, -2.82, 1.55, -0.715 + 0.205 * push, 0, 0.85, 41]
+    elif i < 143:
+      shot = [-1.45, -1.73, 1.45, -0.30, -0.205, 1.002, 51 + 4 * fetch]
+    else:
+      shot = [-0.482, -0.818, 1.126, -0.12, -0.086, 0.873, 67 + 9 * insert]
+    cache['cam'].append(shot)
+  cache['q'] = wheel_angles(np.array(poses), wheels)
+  return {k: np.asarray(v) for k, v in cache.items()}
+
+
 def main(argv):
   del argv
   name = SCENE.value
-  data = bathroom() if name == 'bath' else factory(name)
+  data = (
+      bathroom()
+      if name == 'bath'
+      else rack_task()
+      if name == 'rack'
+      else factory(name)
+  )
   directory = Path(OUTPUT.value)
   directory.mkdir(parents=True, exist_ok=True)
   np.savez_compressed(directory / f'{name}.npz', **data)
