@@ -1,7 +1,7 @@
 # Dyna Robotics · Taku
 
 Dyna Robotics modified this README for its fork of [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground).
-The fork adds a laundry room with hinged appliance doors and 16 optional outfits for Taku.
+The fork adds laundry and tabletop scenes plus 16 optional outfits for Taku.
 
 [![Taku carrying a striped towel and lifting a cotton T-shirt](mujoco_playground/robots/dyna_taku/laundry.jpg)](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0)
 
@@ -15,7 +15,7 @@ The fork adds a laundry room with hinged appliance doors and 16 optional outfits
 | --- | --- |
 | **Official** · [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/dyna_taku) | The Taku robot model (MJCF), meshes, textures and a basic scene. |
 | **Official** · [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground/tree/main/mujoco_playground/robots/dyna_taku) | The Taku model loader, robot constants and tests. |
-| **Dyna Robotics** · [This fork](mujoco_playground/robots/dyna_taku) | The laundry scene, hinged washer and dryer, and 16 outfits. |
+| **Dyna Robotics** · [This fork](mujoco_playground/robots/dyna_taku) | The laundry scene, hinged washer and dryer, [three workstations](#tabletop-workstations), and 16 outfits. |
 | **Dyna Robotics** · [Demo release](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0) | The two rendered videos, replay code, cloth solvers, textures and motion caches. |
 
 The laundry footage above shows Dyna's additions. To reproduce it, download the Dyna demo release.
@@ -84,6 +84,27 @@ Taku has 31 actuators and both doors are open. If a desktop display is
 available, unset TAKU_HEADLESS and launch the chef scene in the viewer.
 Report the result and the command to rerun it. Leave tracked files unchanged.
 ```
+
+## Tabletop workstations
+
+To explore a different Dyna scene, replace `spec = laundry.laundry_scene()`
+in the quick start with these two lines.
+
+```python
+from mujoco_playground.robots.dyna_taku.sim import workstations
+spec = workstations.workstation("packing")
+```
+
+| Layout | Try in the viewer |
+| --- | --- |
+| `packing` | Rotate the carton flap around the `crease` hinge. |
+| `amenities` | Move a capped bottle from the counter into the hotel tray. |
+| `fixture` | Align the stepped cylindrical part with an empty fixture pocket. |
+
+Each scene starts with three movable rigid bodies named `item_0` through
+`item_2`. These are illustrative setups for experimenting with contacts.
+They do not include task controllers or automatic playback. The two laundry
+replays are available separately in the demo release.
 
 ---
 
