@@ -1,7 +1,7 @@
 # Dyna Robotics · Taku
 
-This Dyna Robotics fork of [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground)
-adds a laundry room with hinged appliance doors and 16 optional outfits for Taku.
+Dyna Robotics modified this README for its fork of [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground).
+The fork adds a laundry room with hinged appliance doors and 16 optional outfits for Taku.
 
 [![Taku carrying a striped towel and lifting a cotton T-shirt](mujoco_playground/robots/dyna_taku/laundry.jpg)](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0)
 
@@ -17,6 +17,62 @@ Outfits follow the robot without changing its mass or collisions.
 for the motion data, cloth solvers, textures and rendering scripts. The videos
 use scripted poses, assisted fabric grasps and offline Cycles rendering.
 They show simulated replays and do not demonstrate an autonomous policy.
+
+## Taku quick start
+
+On macOS or Linux, install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Run this in a terminal with a desktop display. The first run downloads Python
+3.12 if needed, installs CPU dependencies and fetches Taku from MuJoCo Menagerie.
+You can skip the upstream PyPI and training instructions below.
+
+```bash
+git clone --depth 1 https://github.com/dyna-robotics/mujoco_playground.git
+cd mujoco_playground
+uv run --frozen --python 3.12 --group cpu --no-default-groups python - <<'PY'
+import os
+import mujoco
+from mujoco_playground.robots.dyna_taku.sim import laundry, wardrobe
+
+spec = laundry.laundry_scene()
+if outfit := os.getenv("TAKU_OUTFIT"):
+    wardrobe.dress(spec, outfit)
+model = spec.compile()
+data = mujoco.MjData(model)
+mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
+mujoco.mj_forward(model, data)
+assert model.nu == 31
+for door in ("washer_hinge", "dryer_hinge"):
+    assert data.joint(door).qpos[0] > 0
+print("Taku ready: 31 actuators, both doors open", flush=True)
+if os.getenv("TAKU_HEADLESS") != "1":
+    import mujoco.viewer
+    mujoco.viewer.launch(model, data)
+PY
+```
+
+The viewer opens with Taku and both appliances. This is an interactive
+scene. Use the [demo kit](https://github.com/dyna-robotics/mujoco_playground/releases/tag/taku-v1.0.0)
+for the choreographed cloth replays.
+
+- **Already cloned?** Run only the block from `uv run` through `PY` at the repo root.
+- **No display?** Run `export TAKU_HEADLESS=1` first. Look for
+  `Taku ready: 31 actuators, both doors open`. Run `unset TAKU_HEADLESS` to restore the viewer.
+- **Try an outfit.** Run `export TAKU_OUTFIT=chef` before starting the viewer.
+  Run `unset TAKU_OUTFIT` to return to the original robot.
+
+### Quick start with a coding agent
+
+Paste this into Codex, Claude Code or another coding agent with terminal access.
+
+```text
+Set up Dyna Taku in simulation only. Use the current checkout if it is
+https://github.com/dyna-robotics/mujoco_playground, otherwise clone that fork
+into a new directory. Read AGENTS.md and the root README's Taku quick start.
+Use its CPU command with TAKU_HEADLESS=1 and TAKU_OUTFIT=chef. Verify that
+Taku has 31 actuators and both doors are open. If a desktop display is
+available, unset TAKU_HEADLESS and launch the chef scene in the viewer.
+Report the result and the command to rerun it. Leave tracked files unchanged.
+```
 
 ---
 

@@ -1,5 +1,9 @@
 # Dyna Taku
 
+Dyna Robotics updated this guide with the laundry scene and optional outfits.
+[Set up Taku](../../../README.md#taku-quick-start) or
+[start with a coding agent](../../../README.md#quick-start-with-a-coding-agent).
+
 Simulation model and constants for the **Dyna Robotics Taku** mobile dual-arm
 manipulator, loaded from
 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/dyna_taku).

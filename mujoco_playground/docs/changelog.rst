@@ -1,6 +1,8 @@
 Changelog
 =========
 
+Dyna Robotics modified this changelog to include its Taku laundry scene and outfits.
+
 MuJoCo Playground follows `MuJoCo's semantic versioning
 <https://github.com/google-deepmind/mujoco/blob/main/VERSIONING.md>`_
 (`SUPERMAJOR.MAJOR.MINOR_OR_PATCH`).
